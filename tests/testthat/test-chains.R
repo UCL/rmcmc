@@ -417,6 +417,116 @@ test_that(
 )
 
 test_that(
+  paste0(
+    "sample_chain with heterogeneous staged adapters fills NA for missing ",
+    "columns when trace_warm_up = TRUE"
+  ),
+  {
+    target_distribution <- standard_normal_target_distribution()
+    s_scale <- scale_adapter("stochastic_approximation", initial_scale = 1.)
+    s_shape <- shape_adapter("variance")
+    withr::with_seed(default_seed(), {
+      results <- sample_chain(
+        target_distribution = target_distribution,
+        initial_state = rnorm(2),
+        n_warm_up_iteration = 10L,
+        n_main_iteration = 5L,
+        adapters = list(list(s_scale, 4L), list(s_scale, s_shape)),
+        trace_warm_up = TRUE,
+        show_progress_bar = FALSE
+      )
+    })
+    stats <- results$warm_up_statistics
+    expect_nrow(results$warm_up_traces, 10L)
+    expect_nrow(stats, 10L)
+    shape_cols <- c(
+      "mean_estimate1", "mean_estimate2",
+      "variance_estimate1", "variance_estimate2"
+    )
+    expect_equal(
+      colnames(stats),
+      c("accept_prob", "log_scale", shape_cols)
+    )
+    expect_false(anyNA(stats[1:4, c("accept_prob", "log_scale")]))
+    expect_true(all(is.na(stats[1:4, shape_cols])))
+    expect_false(anyNA(stats[5:10, ]))
+  }
+)
+
+test_that(
+  paste0(
+    "sample_chain with three heterogeneous stages aligns columns by name ",
+    "when trace_warm_up = TRUE"
+  ),
+  {
+    target_distribution <- standard_normal_target_distribution()
+    s_sa <- scale_adapter("stochastic_approximation", initial_scale = 1.)
+    s_shape <- shape_adapter("variance")
+    s_adam <- scale_adapter("adam", initial_scale = 1.)
+    withr::with_seed(default_seed(), {
+      results <- sample_chain(
+        target_distribution = target_distribution,
+        initial_state = rnorm(2),
+        n_warm_up_iteration = 12L,
+        n_main_iteration = 5L,
+        adapters = list(
+          list(s_sa, 3L),
+          list(s_sa, s_shape, 4L),
+          list(s_adam)
+        ),
+        trace_warm_up = TRUE,
+        show_progress_bar = FALSE
+      )
+    })
+    stats <- results$warm_up_statistics
+    expect_nrow(stats, 12L)
+    shape_cols <- c(
+      "mean_estimate1", "mean_estimate2",
+      "variance_estimate1", "variance_estimate2"
+    )
+    adam_cols <- c("m", "v")
+    expect_equal(
+      colnames(stats),
+      c("accept_prob", "log_scale", shape_cols, adam_cols)
+    )
+    expect_false(anyNA(stats[, c("accept_prob", "log_scale")]))
+    expect_true(all(is.na(stats[1:3, c(shape_cols, adam_cols)])))
+    expect_false(anyNA(stats[4:7, shape_cols]))
+    expect_true(all(is.na(stats[4:7, adam_cols])))
+    expect_true(all(is.na(stats[8:12, shape_cols])))
+    expect_false(anyNA(stats[8:12, adam_cols]))
+  }
+)
+
+test_that(
+  paste0(
+    "sample_chain with empty and zero-iteration heterogeneous stages works ",
+    "when trace_warm_up = TRUE"
+  ),
+  {
+    target_distribution <- standard_normal_target_distribution()
+    s_scale <- scale_adapter("stochastic_approximation", initial_scale = 1.)
+    withr::with_seed(default_seed(), {
+      results <- sample_chain(
+        target_distribution = target_distribution,
+        initial_state = rnorm(2),
+        n_warm_up_iteration = 8L,
+        n_main_iteration = 4L,
+        adapters = list(list(0L), list(s_scale, 5L), list(3L)),
+        trace_warm_up = TRUE,
+        show_progress_bar = FALSE
+      )
+    })
+    stats <- results$warm_up_statistics
+    expect_nrow(stats, 8L)
+    expect_equal(colnames(stats), c("accept_prob", "log_scale"))
+    expect_false(anyNA(stats[, "accept_prob"]))
+    expect_false(anyNA(stats[1:5, "log_scale"]))
+    expect_true(all(is.na(stats[6:8, "log_scale"])))
+  }
+)
+
+test_that(
   "sample_chain with a function as adapters argument runs without error",
   {
     target_distribution <- standard_normal_target_distribution()
