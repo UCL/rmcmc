@@ -1,5 +1,9 @@
 # rmcmc (development version)
 
+* `sample_chain()` with `trace_warm_up = TRUE` now supports staged adapters
+  with different adapter sets across stages, filling missing columns in
+  `warm_up_statistics` with `NA` (#138).
+
 # rmcmc 0.1.2
 
 * In `scale_adapter()` and `shape_adapter()`, setting `algorithm` and `type`

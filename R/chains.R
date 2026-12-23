@@ -440,16 +440,43 @@ chain_loop <- function(  # nolint: cyclocomp_linter. styler: off
   list(final_state = state, traces = traces, statistics = statistics)
 }
 
+rbind_fill_columns <- function(matrix_1, matrix_2) {
+  if (is.null(matrix_1) || is.null(matrix_2)) {
+    return(rbind(matrix_1, matrix_2))
+  }
+  cols_1 <- colnames(matrix_1)
+  cols_2 <- colnames(matrix_2)
+  if (identical(cols_1, cols_2)) {
+    return(rbind(matrix_1, matrix_2))
+  }
+  all_cols <- union(cols_1, cols_2)
+  n_1 <- nrow(matrix_1)
+  n_2 <- nrow(matrix_2)
+  combined <- matrix(
+    NA,
+    nrow = n_1 + n_2,
+    ncol = length(all_cols),
+    dimnames = list(NULL, all_cols)
+  )
+  if (n_1 > 0L) {
+    combined[seq_len(n_1), cols_1] <- matrix_1
+  }
+  if (n_2 > 0L) {
+    combined[n_1 + seq_len(n_2), cols_2] <- matrix_2
+  }
+  combined
+}
+
 combine_warm_up_results <- function(warm_up_results_1, warm_up_results_2) {
   # warm_up_results_1$traces and $statistics may be NULL either because this is
   # the first call (initial list(final_state = initial_state)) or because
-  # trace_warm_up = FALSE. rbind handles both by treating NULL as empty.
-  # 'row bind' stacks matrices on top of each other.
-  # rbind(NULL, matrix) just returns the matrix unchanged.
+  # trace_warm_up = FALSE. rbind and rbind_fill_columns handle NULL as empty.
   list(
     final_state = warm_up_results_2$final_state,
     traces = rbind(warm_up_results_1$traces, warm_up_results_2$traces),
-    statistics = rbind(warm_up_results_1$statistics, warm_up_results_2$statistics)
+    statistics = rbind_fill_columns(
+      warm_up_results_1$statistics, warm_up_results_2$statistics
+    )
   )
 }
 
